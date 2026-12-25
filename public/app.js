@@ -119,6 +119,7 @@ window.addEventListener('resize', () => {
 function setPick(btn, value, label) {
   btn.dataset.value = value;
   btn.textContent = label;
+  btn.setAttribute('aria-label', btn.dataset.hint ? `${label}. ${btn.dataset.hint}` : label);
 }
 
 function syncPicks() {
@@ -640,6 +641,7 @@ let typingTimer = null;
 function update({ animate = false, fromTyping = false } = {}) {
   const r = compute();
   if (!r) return false;
+  els.amount.removeAttribute('aria-invalid');
   const shouldAnimate = animate || (!state.printed && fromTyping);
   render(r, { animate: shouldAnimate });
   state.printed = true;
@@ -649,6 +651,9 @@ function update({ animate = false, fromTyping = false } = {}) {
 els.amount.addEventListener('input', () => {
   sizeInput();
   autoDetect(parseAmount(els.amount.value));
+  if (els.amount.hasAttribute('aria-invalid') && annualGross() != null) {
+    els.amount.removeAttribute('aria-invalid');
+  }
   clearTimeout(typingTimer);
   typingTimer = setTimeout(() => update({ fromTyping: true }), state.printed ? 250 : 900);
 });
@@ -697,6 +702,7 @@ els.form.addEventListener('submit', (e) => {
   e.preventDefault();
   clearTimeout(typingTimer);
   if (!update({ animate: true })) {
+    els.amount.setAttribute('aria-invalid', 'true');
     setHint(t('emptyAmount'), true);
     els.amount.focus();
     return;
@@ -704,6 +710,13 @@ els.form.addEventListener('submit', (e) => {
   // Se cierra el teclado antes de bajar al ticket, si no el scroll acaba a medias
   if (document.activeElement === els.amount) els.amount.blur();
   els.result.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+});
+
+// Antes de imprimir el ticket, #ticket está oculto: el enlace «Saltar» lleva al campo del sueldo
+$('.skip')?.addEventListener('click', (e) => {
+  if (!els.result.hidden) return;
+  e.preventDefault();
+  els.amount.focus();
 });
 
 els.btnImage.addEventListener('click', onImage);

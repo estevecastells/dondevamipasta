@@ -93,12 +93,12 @@
               <span data-i18n="tapSide">clic para editar</span>
             </span>
           </label>
-          <button type="button" class="pick" id="kind" data-value="neto" aria-label="Cambiar entre bruto y neto" data-i18n-attr="aria-label:kindAria">netos</button>
-          <button type="button" class="pick" id="period" data-value="mes" aria-label="Cambiar entre al mes y al año" data-i18n-attr="aria-label:periodAria">al mes</button>
+          <button type="button" class="pick" id="kind" data-value="neto" data-hint="Cambiar entre bruto y neto" data-i18n-attr="data-hint:kindAria" aria-label="netos. Cambiar entre bruto y neto">netos</button>
+          <button type="button" class="pick" id="period" data-value="mes" data-hint="Cambiar entre al mes y al año" data-i18n-attr="data-hint:periodAria" aria-label="al mes. Cambiar entre al mes y al año">al mes</button>
           <span class="w" data-i18n="heroPost"></span>
           <span id="pagasWrap" class="pagas-wrap">
             <span class="w" data-i18n="pagasWord">en</span>
-            <button type="button" class="pick" id="pagas" data-value="14" aria-label="Cambiar número de pagas" data-i18n-attr="aria-label:pagasAria">14 pagas</button>
+            <button type="button" class="pick" id="pagas" data-value="14" data-hint="Cambiar número de pagas" data-i18n-attr="data-hint:pagasAria" aria-label="14 pagas. Cambiar número de pagas">14 pagas</button>
           </span>
         </h1>
         <p class="tap-hint tap-hint--below" aria-hidden="true">
@@ -110,9 +110,9 @@
       </form>
     </section>
 
-    <section id="resultado" class="result" aria-live="polite" hidden>
+    <section id="resultado" class="result" hidden>
       <div class="result__side">
-        <div class="pricetag" id="totalTag">
+        <div class="pricetag" id="totalTag" aria-live="polite" aria-atomic="true">
           <p class="pricetag__name" data-i18n="totalName">Lo que pones en 2026</p>
           <p class="pricetag__price" id="totalPrice"></p>
           <p class="pricetag__unit" id="totalUnit"></p>

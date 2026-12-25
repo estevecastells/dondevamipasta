@@ -53,14 +53,16 @@ for (const [lang, locale] of Object.entries(LOCALES)) {
 
   // Las palabras que se tocan en la frase de arriba (app.js las vuelve a poner al cargar)
   if (L.ui) {
-    const pick = (id, text) => {
+    const pick = (id, text, hintKey) => {
       const re = new RegExp(`(<button\\b[^>]*\\bid="${id}"[^>]*>)[^<]*(</button>)`);
       if (!re.test(html)) throw new Error(`No encuentro #${id} en index.html`);
-      html = html.replace(re, `$1${text}$2`);
+      const hint = L.html[hintKey];
+      const label = hint ? `${text}. ${hint}` : text;
+      html = html.replace(re, (_, open, close) => `${open.replace(/(\saria-label=")[^"]*(")/, `$1${attr(label)}$2`)}${text}${close}`);
     };
-    pick('kind', L.ui.kindNet);
-    pick('period', L.ui.perMonth);
-    pick('pagas', L.ui.pagas.replace('{n}', '14'));
+    pick('kind', L.ui.kindNet, 'kindAria');
+    pick('period', L.ui.perMonth, 'periodAria');
+    pick('pagas', L.ui.pagas.replace('{n}', '14'), 'pagasAria');
   }
 
   // Título, descripción y vista previa al compartir
