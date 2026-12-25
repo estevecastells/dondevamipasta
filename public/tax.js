@@ -71,6 +71,7 @@ export const P = {
 };
 
 const round2 = (x) => Math.round(x * 100) / 100;
+const clampPos = (x) => (Number.isFinite(x) && x > 0 ? x : 0);
 
 function scaleTax(base, scale) {
   let tax = 0;
@@ -100,9 +101,10 @@ function solidarityTotal(excess, cap) {
 }
 
 export function socialSecurity(gross) {
+  const g = clampPos(gross);
   const cap = P.ss.baseMaxMonthly * 12;
-  const base = Math.min(gross, cap);
-  const excess = Math.max(0, gross - cap);
+  const base = Math.min(g, cap);
+  const excess = Math.max(0, g - cap);
   const sol = solidarityTotal(excess, cap);
   const solWorker = sol * P.ss.solidarityWorkerShare;
   return {
@@ -122,13 +124,15 @@ function irpfForal(gross, ssWorker) {
   const d = Math.max(0, gross - ssWorker);
   let bonif = r.bonif.min;
   if (d <= r.bonif.t1) bonif = r.bonif.full;
-  else if (d <= r.bonif.t2) bonif = r.bonif.full - r.bonif.k * (d - r.bonif.t1);
+  else if (d <= r.bonif.t2) bonif = Math.max(r.bonif.min, r.bonif.full - r.bonif.k * (d - r.bonif.t1));
   const base = Math.max(0, d - bonif);
   const cuotaIntegra = Math.max(0, scaleTax(base, r.scale) - r.minoracion);
   return { base, cuotaIntegra, cuota: gross <= r.noDeclara ? 0 : cuotaIntegra };
 }
 
 export function irpf(gross, ssWorker) {
+  gross = clampPos(gross);
+  ssWorker = clampPos(ssWorker);
   if (regime === 'foral') return irpfForal(gross, ssWorker);
   const r = P.irpf;
   const previo = Math.max(0, gross - ssWorker);
@@ -154,6 +158,7 @@ export function consumptionShare(net) {
 
 // Todo el cálculo a partir del bruto anual
 export function fromGross(gross, opts = {}) {
+  gross = clampPos(gross);
   const { employer = true, indirect = true } = opts;
   const ss = socialSecurity(gross);
   const ir = irpf(gross, ss.worker);
@@ -179,20 +184,27 @@ export function fromGross(gross, opts = {}) {
   };
 }
 
+function netUnrounded(gross) {
+  const ss = socialSecurity(gross);
+  return gross - ss.worker - irpf(gross, ss.worker).cuota;
+}
+
 // Del neto anual al bruto anual (búsqueda binaria)
 export function grossFromNet(netAnnual) {
+  const target = clampPos(netAnnual);
+  if (target === 0) return 0;
   let lo = 0;
-  let hi = Math.max(10000, netAnnual * 3);
+  let hi = Math.max(10000, target * 3);
   // En el foral, al pasar de 20.000 € brutos el IRPF salta de 0 a unos 1.400 €.
   // Si el neto cabe por debajo de ese salto, esa es la respuesta.
   if (regime === 'foral') {
     const cliff = P.irpfForal.noDeclara;
-    if (fromGross(cliff).net >= netAnnual) hi = cliff;
+    if (netUnrounded(cliff) >= target) hi = cliff;
     else lo = cliff + 0.01;
   }
   for (let i = 0; i < 80; i++) {
     const mid = (lo + hi) / 2;
-    if (fromGross(mid).net < netAnnual) lo = mid;
+    if (netUnrounded(mid) < target) lo = mid;
     else hi = mid;
   }
   return round2((lo + hi) / 2);
@@ -201,6 +213,7 @@ export function grossFromNet(netAnnual) {
 // Día del año en que dejas de trabajar para pagar impuestos
 export function liberationDate(effective, year = P.year) {
   const days = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 366 : 365;
-  const n = Math.min(days, Math.max(1, Math.round(effective * days)));
+  const eff = Number.isFinite(effective) ? effective : 0;
+  const n = Math.min(days, Math.max(1, Math.round(eff * days)));
   return new Date(year, 0, n);
 }

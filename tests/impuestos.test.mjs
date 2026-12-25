@@ -4,7 +4,7 @@
 
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { fromGross, grossFromNet, setRegime, liberationDate } from '../public/tax.js';
+import { fromGross, grossFromNet, setRegime, socialSecurity, irpf, liberationDate } from '../public/tax.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: sale ${a}, se esperaba ${b}`);
 
@@ -78,5 +78,50 @@ test('del neto al bruto y vuelta da lo mismo', () => {
 test('el día de liberación cae dentro de 2026', () => {
   for (const eff of [0, 0.2, 0.45, 1]) {
     assert.equal(liberationDate(eff).getFullYear(), 2026);
+  }
+});
+
+test('grossFromNet devuelve el bruto exacto al céntimo, incluido el salto foral de 18.700 €', () => {
+  for (const regime of ['comun', 'foral']) {
+    setRegime(regime);
+    for (const net of [1000, 17300, 18000, 18700, 18701, 20000, 25000, 30000, 45000, 70000, 150000, 1000000]) {
+      const g = grossFromNet(net);
+      assert.equal(fromGross(g).net, net, `${regime}: grossFromNet(${net}) = ${g} da neto ${fromGross(g).net}`);
+    }
+  }
+  setRegime('foral');
+  assert.equal(grossFromNet(18700), 20000);
+});
+
+test('IRPF foral vasco: la bonificación del trabajo no baja del mínimo de 3.000 € al llegar a 23.000 €', () => {
+  setRegime('foral');
+  const before = irpf(24598.93, socialSecurity(24598.93).worker);
+  const after = irpf(24598.94, socialSecurity(24598.94).worker);
+  assert.ok(before.cuota <= after.cuota, `La cuota baja al subir el bruto: ${before.cuota} > ${after.cuota}`);
+  assert.ok(before.base <= 20000, `La base supera 20.000 € (${before.base}) por bonificación menor de 3.000 €`);
+});
+
+test('entradas negativas o no finitas no dan impuestos negativos, NaN ni fechas inválidas', () => {
+  for (const regime of ['comun', 'foral']) {
+    setRegime(regime);
+    for (const bad of [-10000, -0.01, NaN, Infinity, -Infinity]) {
+      const ss = socialSecurity(bad);
+      assert.deepEqual(ss, { worker: 0, employer: 0 }, `${regime}: socialSecurity(${bad})`);
+      const r = fromGross(bad);
+      assert.equal(r.gross, 0, `${regime}: fromGross(${bad}).gross`);
+      assert.equal(r.net, 0, `${regime}: fromGross(${bad}).net`);
+      assert.equal(r.total, 0, `${regime}: fromGross(${bad}).total`);
+      assert.equal(r.laborCost, 0, `${regime}: fromGross(${bad}).laborCost`);
+      assert.equal(r.effective, 0, `${regime}: fromGross(${bad}).effective`);
+      for (const [k, v] of Object.entries(r.parts)) {
+        assert.equal(v, 0, `${regime}: fromGross(${bad}).parts.${k}`);
+      }
+      assert.equal(grossFromNet(bad), 0, `${regime}: grossFromNet(${bad})`);
+    }
+  }
+  for (const eff of [-0.5, NaN, Infinity, -Infinity, 1.5]) {
+    const d = liberationDate(eff);
+    assert.ok(Number.isFinite(d.getTime()), `liberationDate(${eff}) devuelve fecha inválida`);
+    assert.equal(d.getFullYear(), 2026, `liberationDate(${eff}) fuera de 2026`);
   }
 });
